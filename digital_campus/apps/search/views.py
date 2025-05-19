@@ -1,5 +1,5 @@
 """
-apps/common/additional_views/search_views.py
+apps/search/views.py
 
 Implements full-text search and autocomplete using fuzzy matching
 and simple scoring heuristics.
@@ -30,7 +30,7 @@ from apps.clubs.models import Club
 from apps.events.models import Event
 
 # Forms
-from ..forms import SearchForm
+from .forms import SearchForm
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +168,7 @@ def search(request):
                 )
             events = list(e_qs.order_by('title') if order_by == 'title' else e_qs)
         
-    return render(request, 'digital_campus/search_results.html', {
+    return render(request, 'search/search_results.html', {
         'form':            form,
         'query':           query,
         'filter_by':       filter_by,

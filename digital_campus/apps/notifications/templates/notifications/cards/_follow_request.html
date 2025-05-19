@@ -1,3 +1,5 @@
+{% load static %}
+
 <article class="post-card mb-4 shadow-sm">
   <div class="p-4 d-flex">
     {% if notification.actor.profile.image %}
@@ -14,8 +16,8 @@
       </div>
       <p class="mb-2 text-light">{{ notification.verb }}</p>
       <div class="btn-group btn-group-sm">
-        <a href="{% url 'common:accept-follow-request' notification.actor.profile.id %}" class="btn btn-success">✓ Accept</a>
-        <a href="{% url 'common:decline-follow-request' notification.actor.profile.id %}" class="btn btn-danger">✗ Decline</a>
+        <a href="{% url 'connections:accept-follow-request' notification.actor.profile.id %}" class="btn btn-success">✓ Accept</a>
+        <a href="{% url 'connections:decline-follow-request' notification.actor.profile.id %}" class="btn btn-danger">✗ Decline</a>
         <a href="{% url 'common:dismiss-notification' notification.id %}" class="btn btn-outline-secondary">Dismiss</a>
       </div>
     </div>
