@@ -41,7 +41,8 @@ class SiteTests(TestCase):
             created_by=cls.owner, club=cls.club,
         )
         cls.post = Post.objects.create(title="Hello", content="First post", author=cls.owner)
-        cls.room = ChatRoom.objects.create(name="demo")
+        cls.room = ChatRoom.objects.create(name="Study Group")
+        cls.room.participants.add(cls.owner)
 
     def check(self, urls):
         for url in urls:
@@ -61,7 +62,7 @@ class SiteTests(TestCase):
             "/", "/events/", "/events/?filter=following", "/events/new/", f"/events/{self.event.pk}/edit/",
             "/my-events/", "/your-clubs/", "/new/", "/club/chess-club/", "/chess-club/settings/",
             "/post/new/", f"/post/{self.post.pk}/update", "/notifications/", "/follow-requests/",
-            "/profile/", "/profile/settings/", "/chat/demo/",
+            "/profile/", "/profile/settings/", "/chat/", "/chat/new/", f"/chat/{self.room.pk}/",
         ])
         self.assertRedirects(self.client.get("/account/"), "/profile/settings/")
 
@@ -82,21 +83,33 @@ class SiteTests(TestCase):
         self.client.post("/chess-club/membership/")
         self.assertTrue(self.club.active_memberships.filter(profile=self.other.profile).exists())
 
-    def test_private_rooms_stay_private(self):
-        ChatRoom.objects.create(name="secret", is_private=True)
+    def test_outsiders_cannot_open_a_room(self):
         self.client.force_login(self.other)
-        self.assertEqual(self.client.get("/chat/secret/").status_code, 403)
         file = SimpleUploadedFile("a.txt", b"hi")
-        response = self.client.post("/chat/upload/", {"room_name": "secret", "file": file})
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get(f"/chat/{self.room.pk}/").status_code, 404)
+        self.assertEqual(self.client.post(f"/chat/{self.room.pk}/upload/", {"file": file}).status_code, 404)
+        self.assertNotContains(self.client.get("/chat/"), "Study Group")
+
+    def test_direct_chat_is_shared_and_reused(self):
+        self.client.force_login(self.owner)
+        first = self.client.post("/chat/with/other/")
+        self.assertContains(self.client.get(first.url), "other")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post("/chat/with/owner/").url, first.url)
+        self.assertContains(self.client.get("/chat/"), "owner")
+
+    def test_creating_a_group(self):
+        self.client.force_login(self.owner)
+        response = self.client.post("/chat/new/", {"name": "Hackathon Team", "participants": [self.other.pk]})
+        room = ChatRoom.objects.get(name="Hackathon Team")
+        self.assertRedirects(response, f"/chat/{room.pk}/")
+        self.assertEqual(set(room.participants.all()), {self.owner, self.other})
 
     def test_chat_upload(self):
-        self.room.participants.add(self.other)
-        self.client.force_login(self.other)
-        file = SimpleUploadedFile("a.txt", b"hi")
-        response = self.client.post("/chat/upload/", {"room_name": "demo", "file": file})
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(self.client.get("/chat/demo/"), ".txt")
+        self.client.force_login(self.owner)
+        file = SimpleUploadedFile("notes.txt", b"hi")
+        self.assertEqual(self.client.post(f"/chat/{self.room.pk}/upload/", {"file": file}).status_code, 200)
+        self.assertContains(self.client.get(f"/chat/{self.room.pk}/"), ".txt")
 
     def test_search_engine(self):
         engine = SearchEngine()
@@ -109,10 +122,11 @@ class SiteTests(TestCase):
 class ChatTests(TransactionTestCase):
     def test_messages_reach_everyone_in_the_room(self):
         ana, ben, eve = (User.objects.create_user(n) for n in ("ana", "ben", "eve"))
-        ChatRoom.objects.create(name="demo").participants.add(ana, ben)
+        room = ChatRoom.objects.create(name="Study Group")
+        room.participants.add(ana, ben)
 
         def connect(user):
-            socket = WebsocketCommunicator(URLRouter(websocket_urlpatterns), "/ws/chat/demo/")
+            socket = WebsocketCommunicator(URLRouter(websocket_urlpatterns), f"/ws/chat/{room.pk}/")
             socket.scope["user"] = user
             return socket
 
@@ -127,6 +141,10 @@ class ChatTests(TransactionTestCase):
             received = await b.receive_json_from()
             self.assertEqual((received["username"], received["message"]), ("ana", "hi"))
             self.assertEqual(await database_sync_to_async(ChatMessage.objects.count)(), 1)
+            # Blank and malformed messages are ignored
+            await a.send_json_to({"message": "  "})
+            await a.send_to(text_data="not json")
+            self.assertTrue(await b.receive_nothing())
             await a.disconnect()
             await b.disconnect()
 

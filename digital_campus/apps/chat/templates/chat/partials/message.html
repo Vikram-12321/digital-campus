@@ -5,11 +5,11 @@
          class="mr-3 rounded-circle" width="40" height="40">
     <div class="media-body">
         <h6 class="mt-0 mb-1">{{ msg.user.username }}
-            <small class="text-muted">{{ msg.timestamp|naturaltime }}</small>
+            <small class="text-muted"><time datetime="{{ msg.timestamp|date:'c' }}">{{ msg.timestamp|naturaltime }}</time></small>
         </h6>
         {% if msg.content %}<p class="mb-1">{{ msg.content }}</p>{% endif %}
         {% for att in msg.attachments.all %}
-            <a href="{{ att.file.url }}" target="_blank">
+            <a href="{{ att.file.url }}" target="_blank" rel="noopener">
                 {% if att.is_image %}
                     <img src="{% if att.thumbnail %}{{ att.thumbnail.url }}{% else %}{{ att.file.url }}{% endif %}" class="img-fluid mb-1" style="max-width:200px;">
                 {% else %}

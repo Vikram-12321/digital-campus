@@ -31,6 +31,26 @@ class ChatRoom(models.Model):
     class Meta:
         indexes = [models.Index(fields=['name'])]
 
+    @property
+    def group_name(self):
+        """Name of the channel-layer group that live updates go to."""
+        return f"chat_{self.pk}"
+
+    def title_for(self, user):
+        """The other person's name in a direct chat, or the group's name."""
+        if not self.is_private:
+            return self.name
+        other = next((p for p in self.participants.all() if p.pk != user.pk), None)
+        return other.username if other else self.name
+
+    @classmethod
+    def direct_between(cls, user_a, user_b):
+        """Get or create the one direct chat between two people."""
+        first, second = sorted([user_a.pk, user_b.pk])
+        room, _ = cls.objects.get_or_create(name=f"private_{first}_{second}", defaults={"is_private": True})
+        room.participants.add(user_a, user_b)
+        return room
+
 class ChatMessage(models.Model):
     room = models.ForeignKey(ChatRoom, on_delete=models.CASCADE, related_name='messages')
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -38,7 +58,26 @@ class ChatMessage(models.Model):
     timestamp = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.username} in {self.room.name}: {self.content[:20]}"
+        return f"{self.user.username} in {self.room.name}: {(self.content or '')[:20]}"
+
+    def as_event(self):
+        """This message in the form the browser receives it."""
+        profile = getattr(self.user, 'profile', None)
+        return {
+            'type': 'text',
+            'message': self.content or '',
+            'username': self.user.username,
+            'timestamp': self.timestamp.isoformat(),
+            'profile_pic_url': profile.image.url if profile and profile.image else '',
+            'attachments': [
+                {
+                    'url': a.file.url,
+                    'name': os.path.basename(a.file.name),
+                    'image': (a.thumbnail or a.file).url if a.is_image else '',
+                }
+                for a in self.attachments.all()
+            ],
+        }
 
 class ChatAttachment(models.Model):
     """

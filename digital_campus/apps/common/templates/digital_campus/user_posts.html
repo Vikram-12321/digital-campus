@@ -25,6 +25,10 @@
           <span><strong>{{ profile_user.profile.following.count }}</strong> Following</span>
         </div>
         {% if request.user.is_authenticated and request.user != profile_user %}
+          <form action="{% url 'chat-start' profile_user.username %}" method="post" class="mt-3">
+            {% csrf_token %}
+            <button class="btn btn-outline-light"><i class="bi bi-chat-dots mr-1"></i> Message</button>
+          </form>
           {% if profile_user.profile in request.user.profile.following.all %}
             <form action="{% url 'connections:unfollow-user' profile_user.username %}" method="post" class="mt-3">
               {% csrf_token %}

@@ -15,7 +15,7 @@ Built by Vikram Bhojanala with Django, Channels, PostgreSQL and AWS.
 - **Posts:** text with image and video attachments, likes and comments.
 - **Clubs:** club pages with owner, moderator and member roles. Joining can be open or by request.
 - **Events:** hosted by a person or a club, with tags, attachments and attendance, optionally by request.
-- **Real-time chat:** group and private rooms over WebSockets, with typing indicators and file sharing.
+- **Real-time chat:** direct messages and groups over WebSockets, with typing indicators and file sharing.
 - **Search:** posts, people, clubs and events, with autocomplete and spelling suggestions.
 - **Profiles and follows:** private accounts, follow requests and in-app notifications.
 
@@ -52,8 +52,8 @@ python manage.py create_dummy_data
 python manage.py runserver
 ```
 
-Open <http://localhost:8000> and sign in as `maya` with the password `campus-demo`. The sample data also
-includes a chat room at <http://localhost:8000/chat/demo/>. The sample accounts are for local use only, so
+Open <http://localhost:8000> and sign in as `maya` with the password `campus-demo`. To see live
+chat, sign in as `daniel` in a private window and open the Study Group from the Messages icon. The sample accounts are for local use only, so
 don't run `create_dummy_data` on a public server.
 
 Run the tests with:
@@ -92,7 +92,6 @@ daphne -b 0.0.0.0 -p 8000 digital_campus.asgi:application
 
 ## Known limitations
 
-- Chat rooms are created in the Django admin. There is no page for starting one yet.
 - Courses, clubs, activity and badges on other people's profiles are placeholder content.
 - The TF-IDF engine in `apps/search/engine.py` is built and tested, but the results page still uses keyword
   matching.

@@ -1,0 +1,16 @@
+{% extends "digital_campus/base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+<style>.select2-container { color: #212529; }</style>
+<h2 class="text-light mb-4">New group</h2>
+<form method="POST">
+  {% csrf_token %}
+  {{ form|crispy }}
+  <button type="submit" class="btn btn-primary mt-3">Create group</button>
+  <a href="{% url 'chat-list' %}" class="btn btn-outline-secondary mt-3">Cancel</a>
+</form>
+<script>
+  // Select2 loads at the end of the page
+  window.addEventListener('load', () => $('#id_participants').select2({ width: '100%', placeholder: 'Search people' }));
+</script>
+{% endblock %}

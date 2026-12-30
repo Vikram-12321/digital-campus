@@ -91,7 +91,7 @@ class Command(BaseCommand):
                             defaults={'role': 'member'}
                         )
 
-            room, _ = ChatRoom.objects.get_or_create(name="demo")
+            room, _ = ChatRoom.objects.get_or_create(name="Study Group")
             room.participants.add(*users)
 
             # 3) Posts
