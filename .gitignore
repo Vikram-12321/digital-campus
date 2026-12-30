@@ -1,0 +1,23 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.zshenv
+.bash_profile
+
+# Local data
+*.sqlite3
+full_backup.json
+/digital_campus/media/
+/digital_campus/staticfiles/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*_venv/
+
+# Deployment and OS files
+.elasticbeanstalk/
+.DS_Store

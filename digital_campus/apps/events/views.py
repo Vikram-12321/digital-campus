@@ -30,7 +30,7 @@ from apps.clubs.models import Club
 # ————————————————————————————
 # Event Creation / Update View
 # ————————————————————————————
-class EventCreateUpdateView(LoginRequiredMixin, CreateView):
+class EventCreateUpdateView(LoginRequiredMixin, UpdateView):
     """
     Handles both creation and editing of events by users.
     If editing, restricts access to only those events the user owns.
@@ -38,27 +38,13 @@ class EventCreateUpdateView(LoginRequiredMixin, CreateView):
     model = Event
     form_class = EventWithFilesForm
     template_name = "events/event_form.html"
-    pk_url_kwarg = "event_id"
 
-    def dispatch(self, request, *args, **kwargs):
-        # If editing an existing event, retrieve it and check ownership
-        self.object = self.get_object_if_exists()
-        if self.object:
-            return super(UpdateView, self).dispatch(request, *args, **kwargs)
-        return super().dispatch(request, *args, **kwargs)
-
-    def get_object_if_exists(self):
-        event_id = self.kwargs.get("event_id")
-        if event_id:
-            return get_object_or_404(Event, pk=event_id, ownership__user=self.request.user)
-        return None
-
-    def get_form_kwargs(self):
-        # Inject the object if editing
-        kwargs = super().get_form_kwargs()
-        if self.object:
-            kwargs["instance"] = self.object
-        return kwargs
+    def get_object(self, queryset=None):
+        # No pk in the URL means a new event
+        pk = self.kwargs.get("pk")
+        if pk is None:
+            return None
+        return get_object_or_404(Event, pk=pk, created_by=self.request.user)
 
     def form_valid(self, form):
         is_new = self.object is None
@@ -150,7 +136,7 @@ class EventFeed(ListView):
         },
         "following": {
             "label": "Following",
-            "query": lambda qs, u: qs.filter(club__in=u.clubs.all()) if u.is_authenticated else qs.none(),
+            "query": lambda qs, u: qs.filter(club__club_membership_set__profile=u.profile, club__club_membership_set__status="member") if u.is_authenticated else qs.none(),
         },
         "clubs": {
             "label": "Clubs",

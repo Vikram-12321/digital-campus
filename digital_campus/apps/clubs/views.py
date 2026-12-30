@@ -168,11 +168,14 @@ class UserClubsView(LoginRequiredMixin, TemplateView):
 
 class ClubSettingsView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Club
-    fields = ["who_can_post"]
+    fields = ["description", "banner", "avatar", "require_request"]
     template_name = "clubs/club_settings.html"
 
-    def get_queryset(self):
-        return Club.objects.filter(club_membership_set__profile=self.request.user.profile, club_membership_set__role="owner")
+    def test_func(self):
+        user = self.request.user
+        return user.is_staff or self.get_object().club_membership_set.filter(
+            profile=user.profile, role="owner"
+        ).exists()
 
 
 class DeleteClubView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):

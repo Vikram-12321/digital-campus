@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import dj_database_url
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -28,16 +29,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "***REMOVED***"
+SECRET_KEY = os.environ["SECRET_KEY"]
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True ## CHANGE IN PRODUCTION
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+ALLOWED_HOSTS = [h for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h] or ['localhost', '127.0.0.1']
+CSRF_TRUSTED_ORIGINS = [o for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',  # must come first, so runserver also handles WebSockets
+
     # Django core (should come first)
     'django.contrib.admin',
     'django.contrib.auth',
@@ -99,6 +103,7 @@ TINYMCE_DEFAULT_CONFIG = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -134,20 +139,26 @@ TEMPLATES = [
 ASGI_APPLICATION = 'digital_campus.asgi.application'
 WSGI_APPLICATION = "digital_campus.wsgi.application"
 
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {'hosts': [('127.0.0.1', 6379)]},
-    },
-}
-
-
-# Database
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+# Chat uses Redis. In development it falls back to memory, which is fine for one process.
+REDIS_URL = os.getenv("REDIS_URL", "" if DEBUG else "redis://127.0.0.1:6379")
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]},
+        },
     }
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+
+# --- Database (env / RDS via DATABASE_URL, fallback to sqlite) ---
+DATABASES = {
+    "default": dj_database_url.parse(
+        os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
+        conn_max_age=600,
+        ssl_require=False
+    )
 }
 
 
@@ -209,15 +220,20 @@ STORAGES = {
     },
 }
 
-# Static and Media files (all served from S3 bucket via storages)
+# Local development keeps files on disk; production uses the S3 buckets above
+if os.getenv("USE_S3", str(not DEBUG)).lower() != "true":
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
+# Static and Media files
 STATIC_URL             = "/static/"
-MEDIA_URL              = "media/"
+MEDIA_URL              = "/media/"
+MEDIA_ROOT             = BASE_DIR / "media"
 
-# local dev fallback dirs (collected but not served)
 STATIC_ROOT            = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS       = [BASE_DIR / 'apps/common/static']
-
 
 # REST Framework and JWT Configuration
 REST_FRAMEWORK = {
@@ -277,3 +293,9 @@ LOGGING = {
     },
   },
 }
+
+# Security (enable redirect + secure cookies when behind HTTPS proxy)
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True").lower() == "true"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG

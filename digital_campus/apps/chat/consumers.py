@@ -16,16 +16,18 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return await self.close()
 
         self.room_name      = self.scope["url_route"]["kwargs"]["room_name"]
-        self.room_group     = f"chat_{self.room_name}"
+        self.room_group_name = f"chat_{self.room_name}"
         self.room           = await self.get_room(self.room_name)
 
-        if not await self.is_participant(self.room, user):
+        if self.room is None or not await self.is_participant(self.room, user):
             return await self.close()
 
-        await self.channel_layer.group_add(self.room_group, self.channel_name)
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
 
     async def disconnect(self, code):
+        if not hasattr(self, 'room_group_name'):
+            return  # rejected before joining the room
         await self.channel_layer.group_discard(
             self.room_group_name,
             self.channel_name
@@ -54,14 +56,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
             self.room_group_name,
             {
                 'type': 'chat_message',
-                'message': saved_message.content,
-                'username': saved_message.user.username,
+                'message': saved_message['content'],
+                'username': saved_message['username'],
                 # optionally pass an ID or timestamp for the UI
-                'timestamp': str(saved_message.timestamp),
+                'timestamp': saved_message['timestamp'],
                 # pass user’s profile pic if you have it
-                'profile_pic_url': saved_message.user.profile.profile_pic.url 
-                    if hasattr(saved_message.user, 'profile') and saved_message.user.profile.profile_pic 
-                    else '', 
+                'profile_pic_url': saved_message['profile_pic_url'],
             }
         )
 
@@ -83,7 +83,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_room(self, room_name):
-        return ChatRoom.objects.get(name=room_name)
+        return ChatRoom.objects.filter(name=room_name).first()
 
     @database_sync_to_async
     def is_participant(self, room, user):
@@ -93,4 +93,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
     def save_message(self, user_id, room_name, message):
         user = User.objects.get(pk=user_id)
         room = ChatRoom.objects.get(name=room_name)
-        return ChatMessage.objects.create(room=room, user=user, content=message)
+        saved = ChatMessage.objects.create(room=room, user=user, content=message)
+        profile = getattr(user, 'profile', None)
+        return {
+            'content': saved.content,
+            'username': user.username,
+            'timestamp': saved.timestamp.isoformat(),
+            'profile_pic_url': profile.image.url if profile and profile.image else '',
+        }

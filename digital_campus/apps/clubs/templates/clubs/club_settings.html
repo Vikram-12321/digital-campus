@@ -1,0 +1,11 @@
+{% extends "digital_campus/base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+<h2 class="text-light mt-4">{{ club.name }}: settings</h2>
+<form method="POST" enctype="multipart/form-data" class="mt-4">
+  {% csrf_token %}
+  {{ form|crispy }}
+  <button type="submit" class="btn btn-primary mt-3">Save</button>
+  <a href="{{ club.get_absolute_url }}" class="btn btn-outline-secondary mt-3">Cancel</a>
+</form>
+{% endblock %}

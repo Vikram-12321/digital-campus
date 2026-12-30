@@ -54,19 +54,10 @@
       {% if ev.club %}
         <span class="badge bg-info">{{ ev.club.name }}</span>
 
-        {% if user.is_authenticated %}
-          {% if user in ev.club.members.all %}
-            <a href="{% url 'clubs:club-leave' ev.club.pk %}"
-               class="btn btn-outline-danger btn-sm ms-2">
-              Leave Club
-            </a>
-          {% else %}
-            <a href="{% url 'clubs:club-join' ev.club.pk %}"
-               class="btn btn-primary btn-sm ms-2">
-              Join Club
-            </a>
-          {% endif %}
-        {% endif %}
+        <a href="{{ ev.club.get_absolute_url }}"
+           class="btn btn-outline-light btn-sm ms-2 position-relative" style="z-index: 2;">
+          View Club
+        </a>
       {% endif %}
 
       <a href="{{ ev.get_absolute_url }}" class="stretched-link" aria-label="View {{ ev.title }}"></a>

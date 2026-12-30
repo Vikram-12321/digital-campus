@@ -11,7 +11,7 @@ Author: Vikram Bhojanala
 Last updated: 2025-05-09
 """
 
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.http import HttpRequest, HttpResponse
 from dal import autocomplete
 from .models import Course
@@ -26,8 +26,8 @@ def about(request: HttpRequest) -> HttpResponse:
 
 
 def account(request: HttpRequest) -> HttpResponse:
-    """Render the Account page."""
-    return render(request, 'digital_campus/account.html')
+    """Send the user to their account settings."""
+    return redirect('profile-settings')
 
 
 # ————————————————————————————————————

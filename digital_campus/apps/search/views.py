@@ -185,6 +185,12 @@ def search(request):
 # Autocomplete View
 # ---------------------
 
+def image_or_default(obj, field):
+    """URL of an uploaded image, or the default picture when there isn't one."""
+    image = getattr(obj, field, None)
+    return image.url if image else static('digital_campus/images/default.jpg')
+
+
 def autocomplete(request):
     """
     Lightweight endpoint for real-time search suggestions.
@@ -196,12 +202,7 @@ def autocomplete(request):
     if term:
         # Posts
         for post in Post.objects.filter(title__icontains=term)[:5]:
-            if (post.author.profile and post.author.profile.image):
-                image= post.author.profile.image.url
-            elif (post.author.club and post.author.club.avatar):
-                image= post.author.club.avatar.url
-            else:
-                static('images/default.png')
+            image = image_or_default(getattr(post.author, 'profile', None), 'image')
 
             snippet = (post.content[:50] + '…') if len(post.content) > 50 else post.content
             subtitle = post.author.username
@@ -218,12 +219,7 @@ def autocomplete(request):
             })
 
         for post in Post.objects.filter(content__icontains=term)[:5]:
-            if (post.author.profile and post.author.profile.image):
-                image= post.author.profile.image.url
-            elif (post.author.club and post.author.club.avatar):
-                image= post.author.club.avatar.url
-            else:
-                static('images/default.png')
+            image = image_or_default(getattr(post.author, 'profile', None), 'image')
 
             snippet = (post.content[:50] + '…') if len(post.content) > 50 else post.content
             subtitle = post.author.username
@@ -249,16 +245,13 @@ def autocomplete(request):
                 'value': user.username,
                 'type':  'User',
                 'url':   url,
-                'image': profile.image.url if (profile and profile.image) else static('images/default.png')
+                'image': image_or_default(profile, 'image')
             })
 
         # Clubs
         for club in Club.objects.filter(name__icontains=term)[:5]:
             snippet = (club.description[:50] + '…') if len(club.description) > 50 else club.description
-            try:
-                image_url = club.avatar.url
-            except ValueError:
-                image_url = static('images/default.png')
+            image_url = image_or_default(club, 'avatar')
 
             results.append({
                 'label': club.name,
@@ -282,7 +275,7 @@ def autocomplete(request):
                 'value': event.title,
                 'type':  'Event',
                 'url':   reverse('events:event-detail', args=[event.pk]),
-                'image': event.club.avatar.url if event.club else (event.created_by.profile.image.url if event.created_by.profile and event.created_by.profile.image else static('images/default.png')),
+                'image': image_or_default(event.club, 'avatar') if event.club else image_or_default(getattr(event.created_by, 'profile', None), 'image'),
                 'subtitle': subtitle,
                 'snippet':  snippet,
 

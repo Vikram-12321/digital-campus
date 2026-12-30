@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from .models import ChatRoom, ChatMessage, ChatAttachment
-from django.views.decorators.csrf import csrf_exempt
+from django.core.exceptions import PermissionDenied
 from django.contrib.auth.models import User
 from .forms import GroupChatForm
 
@@ -18,18 +18,19 @@ def chat_room(request, room_name):
     
     # Make sure the user is a participant
     if request.user not in room.participants.all():
+        if room.is_private:
+            raise PermissionDenied
         room.participants.add(request.user)
     
     # Load previous messages to display
     messages = room.messages.select_related('user').prefetch_related('attachments').order_by('timestamp')
     
     return render(request, 'chat/chat_room.html', {
-        'room_name': room_name,
+        'room': room,
         'messages': messages,  # pass these to the template
     })
 
 
-@csrf_exempt
 @login_required
 def file_upload(request):
     """
@@ -42,7 +43,7 @@ def file_upload(request):
             return JsonResponse({'error': 'No file or room_name provided'}, status=400)
 
         # Save the message with no text content, but an attachment
-        room, _ = ChatRoom.objects.get_or_create(name=room_name)
+        room = get_object_or_404(ChatRoom, name=room_name, participants=request.user)
         chat_message = ChatMessage.objects.create(
             room=room,
             user=request.user,

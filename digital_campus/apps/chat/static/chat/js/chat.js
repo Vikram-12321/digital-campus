@@ -1,7 +1,7 @@
 // chat.js
 (function () {
-  const { roomName, userName, uploadUrl, csrfToken } = window.CHAT;
-  const socket = new WebSocket(`ws://${location.host}/ws/chat/${roomName}/`);
+  const { roomName, userName, uploadUrl, csrfToken, defaultAvatar } = window.CHAT;
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/chat/${roomName}/`);
 
   /* ---------- DOM ---------- */
   const $messages = $('#messages-container');
@@ -18,15 +18,18 @@
 
     const $media = $(`
       <div class="media mb-3">
-         <img src="${profile_pic_url || 'https://via.placeholder.com/40'}"
+         <img src="${profile_pic_url || defaultAvatar}"
               class="mr-3 rounded-circle" width="40" height="40">
          <div class="media-body">
-             <h6 class="mt-0 mb-1">${username}
-               <small class="text-muted">${timestamp}</small>
+             <h6 class="mt-0 mb-1"><span class="chat-user"></span>
+               <small class="text-muted">${new Date(timestamp).toLocaleString()}</small>
              </h6>
-             <p class="mb-1">${message || ''}</p>
+             <p class="mb-1 chat-text"></p>
          </div>
       </div>`);
+    // Set as text, so a message can't inject HTML
+    $media.find('.chat-user').text(username);
+    $media.find('.chat-text').text(message || '');
     $messages.append($media);
     scrollBottom();
   };

@@ -2,13 +2,13 @@
 {% load static %}
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'digital_campus/css/club-detail.css' %}">
+<link rel="stylesheet" href="{% static 'clubs/css/club-detail.css' %}">
   
 <!-- Banner -->
 {% if club.banner %}
   <div style="height: 250px; background: url('{{ club.banner.url }}') center/cover no-repeat;"></div>
 {% else %}
-  <img src="{% static 'admin/images/banner.jpg' %}" alt="Club banner" style="height: 250px; width: 100%; object-fit: cover;">
+  <img src="{% static 'clubs/images/banner.jpg' %}" alt="Club banner" style="height: 250px; width: 100%; object-fit: cover;">
 {% endif %}
 
 <!-- Club Info Section -->
@@ -163,7 +163,7 @@
     {% for event in upcoming_events %}
       <article class="media content-section">
         <img class="rounded-circle article-img"
-              src="{{ event.club.avatar.url|default_if_none:'' }}"
+              src="{% if event.club.avatar %}{{ event.club.avatar.url }}{% else %}{% static 'digital_campus/images/default.jpg' %}{% endif %}"
               alt="{{ event.club.name }}">
     
         <div class="collapsible-content collapsed">

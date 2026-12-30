@@ -98,7 +98,7 @@ class SearchEngine:
         """
         Returns the top-k most relevant documents to the query.
         """
-        if not self.doc_matrix or not self.documents:
+        if self.doc_matrix is None or not self.documents:
             return []
 
         query_vec = self.vectorizer.transform([query])

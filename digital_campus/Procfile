@@ -1,0 +1,1 @@
+web: gunicorn digital_campus.wsgi --timeout 120 --log-file -
